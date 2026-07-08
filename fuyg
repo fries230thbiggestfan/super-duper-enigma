@@ -1,0 +1,84 @@
+import os
+import random
+import sys
+import time
+
+# Character set to use for the rain (Katakana/Matrix-style vibes)
+CHARS = [
+    "ｱ", "ｲ", "ｳ", "ｴ", "ｵ", "ｶ", "ｷ", "ｸ", "ｹ", "ｺ", "ｻ", "ｼ", "ｽ", "ｾ", "ｿ",
+    "1", "0", "X", "Y", "Z", "#", "*", "+", "-", "<", ">"
+]
+
+# ANSI escape codes for coloring and terminal control
+GREEN = "\033[32mm"
+LIGHT_GREEN = "\033[92m"
+WHITE = "\033[97m"
+RESET = "\033[0m"
+CLEAR = "\033[H\033[2J"
+HIDE_CURSOR = "\033[?25l"
+SHOW_CURSOR = "\033[?25h"
+
+def main():
+    try:
+        # Get terminal dimensions
+        try:
+            columns, lines = os.get_terminal_size()
+        except OSError:
+            columns, lines = 80, 24
+
+        # Track the current row position of the rain drops for each column
+        # -1 means the drop hasn't started yet
+        drops = [-1] * columns
+        
+        # Hide the cursor and clear screen
+        sys.stdout.write(HIDE_CURSOR + CLEAR)
+        sys.stdout.flush()
+
+        while True:
+            buffer = []
+            
+            for col in range(columns):
+                # Randomly start a new stream if it's inactive
+                if drops[col] == -1 and random.random() > 0.98:
+                    drops[col] = 0
+                
+                if drops[col] >= 0:
+                    current_row = drops[col]
+                    
+                    # Draw the leading bright white character
+                    if current_row < lines:
+                        buffer.append(f"\033[{current_row + 1};{col + 1}H{WHITE}{random.choice(CHARS)}")
+                    
+                    # Draw the trailing bright green character just behind it
+                    if current_row - 1 >= 0 and current_row - 1 < lines:
+                        buffer.append(f"\033[{current_row};{col + 1}H{LIGHT_GREEN}{random.choice(CHARS)}")
+                    
+                    # Draw darker green trailing characters further up
+                    for tail in range(2, 8):
+                        if current_row - tail >= 0 and current_row - tail < lines:
+                            buffer.append(f"\033[{current_row - tail + 1};{col + 1}H{GREEN}{random.choice(CHARS)}")
+                    
+                    # Erase the very end of the tail
+                    if current_row - 8 >= 0 and current_row - 8 < lines:
+                        buffer.append(f"\033[{current_row - 7};{col + 1}H ")
+
+                    # Move the drop down
+                    drops[col] += 1
+                    
+                    # Reset drop if it has completely cleared the screen
+                    if drops[col] - 8 >= lines:
+                        drops[col] = -1
+            
+            # Print everything in the buffer at once to prevent flickering
+            sys.stdout.write("".join(buffer))
+            sys.stdout.flush()
+            time.sleep(0.05)
+
+    except KeyboardInterrupt:
+        # Clean up terminal settings on exit
+        sys.stdout.write(SHOW_CURSOR + RESET + CLEAR)
+        sys.stdout.flush()
+        print("Left the Matrix.")
+
+if __name__ == "__main__":
+    main()
